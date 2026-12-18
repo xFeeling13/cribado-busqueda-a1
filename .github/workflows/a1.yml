@@ -1,0 +1,55 @@
+name: Búsqueda A1
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+  actions: write
+concurrency:
+  group: busqueda-a1
+  cancel-in-progress: false
+jobs:
+  buscar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar oci-cli
+        run: pip install --quiet oci-cli
+      - name: Configurar credenciales
+        env:
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_KEY: ${{ secrets.OCI_KEY }}
+          SSH_PUB: ${{ secrets.SSH_PUB }}
+        run: |
+          mkdir -p ~/.oci && chmod 700 ~/.oci
+          printf '%s\n' "$OCI_KEY" > ~/.oci/key.pem && chmod 600 ~/.oci/key.pem
+          printf '[DEFAULT]\nuser=%s\nfingerprint=%s\ntenancy=%s\nregion=sa-santiago-1\nkey_file=%s\n' \
+            "$OCI_USER" "$OCI_FINGERPRINT" "$OCI_TENANCY" "$HOME/.oci/key.pem" > ~/.oci/config
+          chmod 600 ~/.oci/config
+          printf '%s\n' "$SSH_PUB" > "$RUNNER_TEMP/clave.pub"
+      - name: Una vuelta por los 3 dominios
+        env:
+          GH_TOKEN: ${{ github.token }}
+          A1_ENV: /dev/null
+          UNA_VUELTA: "1"
+          SUPPRESS_LABEL_WARNING: "True"
+          PYTHONWARNINGS: ignore
+          COMPARTIMENTO: ${{ secrets.OCI_TENANCY }}
+          ZONA: ${{ secrets.ZONA }}
+          SUBRED: ${{ secrets.SUBRED }}
+          IMAGEN: ${{ secrets.IMAGEN }}
+          NOMBRE: cribado-a1
+          OCPUS: "2"
+          MEMORIA: "12"
+          DISCO_GB: "50"
+        run: |
+          export CLAVE_SSH="$RUNNER_TEMP/clave.pub"
+          ./a1-reintentar.sh | tee salida.log
+          if grep -qE 'Listo|Ya existe|sí quedó' salida.log; then
+            gh workflow disable "Búsqueda A1" && echo "Workflow desactivado: la A1 existe."
+          fi
