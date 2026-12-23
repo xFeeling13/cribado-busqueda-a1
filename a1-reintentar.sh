@@ -37,5 +37,7 @@ while true; do
     sleep 20
   done
   [ -n "${UNA_VUELTA:-}" ] && { log "Fin de la vuelta."; exit 0; }
+  # LIMITE_S: segundos máximos de búsqueda. Se revisa entre vueltas, nunca en medio de un pedido a Oracle.
+  if [ -n "${LIMITE_S:-}" ] && [ $((SECONDS + ESPERA)) -ge "$LIMITE_S" ]; then log "Fin del turno tras $intento intentos."; exit 0; fi
   sleep "$ESPERA"
 done

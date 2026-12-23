@@ -13,7 +13,7 @@ concurrency:
 jobs:
   buscar:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
       - name: Instalar oci-cli
@@ -32,11 +32,12 @@ jobs:
             "$OCI_USER" "$OCI_FINGERPRINT" "$OCI_TENANCY" "$HOME/.oci/key.pem" > ~/.oci/config
           chmod 600 ~/.oci/config
           printf '%s\n' "$SSH_PUB" > "$RUNNER_TEMP/clave.pub"
-      - name: Una vuelta por los 3 dominios
+      - name: Buscar en bucle unas 5,5 horas
         env:
           GH_TOKEN: ${{ github.token }}
           A1_ENV: /dev/null
-          UNA_VUELTA: "1"
+          LIMITE_S: "19800"   # 5,5 h; la programación deja en cola el turno siguiente
+          ESPERA: "300"
           SUPPRESS_LABEL_WARNING: "True"
           PYTHONWARNINGS: ignore
           COMPARTIMENTO: ${{ secrets.OCI_TENANCY }}
